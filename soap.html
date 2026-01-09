@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Client SOAP CardValidator</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+        .container { max-width: 500px; border: 1px solid #ccc; padding: 20px; border-radius: 8px; }
+        input { width: 100%; padding: 8px; margin: 10px 0; }
+        button { background: #007bff; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        .result { margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Validation de Carte</h2>
+    <input type="text" id="cardNumber" placeholder="Entrez 16 chiffres" maxlength="16">
+    <button onclick="sendSoapRequest('validateCard')">Vérifier la carte</button>
+    <button onclick="sendSoapRequest('insertCard')" style="background-color: #28a745;">Enregistrer la carte</button>
+
+    <div id="status" class="result"></div>
+</div>
+
+<script>
+    async function sendSoapRequest(method) {
+        const cardNumber = document.getElementById('cardNumber').value;
+        const statusDiv = document.getElementById('status');
+
+        if (cardNumber.length !== 16) {
+            statusDiv.style.color = "orange";
+            statusDiv.innerText = "Erreur : Le numéro doit faire 16 chiffres.";
+            return;
+        }
+
+        statusDiv.style.color = "blue";
+        statusDiv.innerText = "Envoi en cours...";
+
+        // Construction de l'enveloppe SOAP
+        const soapEnvelope = `<?xml version="1.0" encoding="utf-8"?>
+            <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ser="http://services/">
+                <soapenv:Header/>
+                <soapenv:Body>
+                    <ser:${method}>
+                        <arg0>${cardNumber}</arg0>
+                    </ser:${method}>
+                </soapenv:Body>
+            </soapenv:Envelope>`;
+
+        try {
+            const response = await fetch('http://localhost:9095/SOAP/CardValidator', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'text/xml; charset=utf-8',
+                    'SOAPAction': '""' // Important pour JAX-WS
+                },
+                body: soapEnvelope
+            });
+
+            const xmlText = await response.text();
+            console.log("Réponse brute:", xmlText);
+
+            if (xmlText.includes('<return>true</return>')) {
+                statusDiv.style.color = "green";
+                statusDiv.innerText = (method === 'validateCard') ? "✅ Carte valide !" : "✅ Carte enregistrée !";
+            } else {
+                statusDiv.style.color = "red";
+                statusDiv.innerText = "❌ Opération échouée (Réponse false).";
+            }
+
+        } catch (error) {
+            statusDiv.style.color = "red";
+            statusDiv.innerText = "❌ Erreur de connexion au serveur.";
+            console.error(error);
+        }
+    }
+</script>
+</body>
+</html>
